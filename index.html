@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Densidad: Sustrato vs Producto</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f5f7fa; color: #222; padding: 16px; }
+h1 { font-size: 17px; font-weight: 700; color: #1F4E79; margin-bottom: 2px; }
+.subtitle { font-size: 12px; color: #999; margin-bottom: 20px; }
+.section-label { font-size: 10px; color: #aaa; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; font-weight: 700; }
+.filter-btn { padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #666; transition: all 0.15s; display: inline-block; margin: 3px; }
+.filter-btn.on-p { background: #E6F1FB; color: #0C447C; border-color: #378ADD; font-weight: 600; }
+.filter-btn.on-s { background: #EAF3DE; color: #27500A; border-color: #639922; font-weight: 600; }
+.filter-btn.on-t { background: #FAEEDA; color: #633806; border-color: #BA7517; font-weight: 600; }
+.filter-btn.on-e { background: #FBEAF0; color: #4B1528; border-color: #D4537E; font-weight: 600; }
+.filter-btn.on-all { background: #1F4E79; color: #fff; border-color: #1F4E79; font-weight: 600; }
+.reac-btn { padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #666; transition: all 0.15s; display: inline-block; margin: 3px; }
+.reac-btn.active { font-weight: 600; }
+.insight-box { background: #fff; border-radius: 10px; padding: 14px 16px; border-left: 4px solid #1F4E79; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 13px; color: #444; line-height: 1.6; margin-top: 16px; }
+.tooltip-box { position: fixed; background: #1a1a2e; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; pointer-events: none; z-index: 999; max-width: 200px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); line-height: 1.7; display: none; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 12px; align-items: center; }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+</style>
+</head>
+<body>
+
+<h1>Densidad: Sustrato → Producto</h1>
+<p class="subtitle">Cada línea muestra el cambio de densidad. Verde = sube · Rojo = baja</p>
+
+<div style="margin-bottom:14px;"><div class="section-label">Tipo de alcohol</div><div id="tipoFiltros"></div></div>
+<div style="margin-bottom:14px;"><div class="section-label">Tipo de reacción</div><div id="reacFiltros"></div></div>
+
+<div class="legend-row">
+  <div class="legend-item"><svg width="30" height="12"><line x1="0" y1="6" x2="30" y2="6" stroke="#1D9E75" stroke-width="2.5"/></svg> Densidad sube</div>
+  <div class="legend-item"><svg width="30" height="12"><line x1="0" y1="6" x2="30" y2="6" stroke="#D85A30" stroke-width="2.5"/></svg> Densidad baja</div>
+  <div class="legend-item"><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="#555"/></svg> Sustrato</div>
+  <div class="legend-item"><svg width="14" height="14"><rect x="1" y="1" width="12" height="12" rx="3" fill="#555"/></svg> Producto</div>
+</div>
+
+<div style="background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,0.07); overflow-x:auto;">
+  <canvas id="dumbbellCanvas" style="display:block;"></canvas>
+</div>
+
+<div class="insight-box" id="insightBox">Pasa el mouse sobre los puntos para ver detalles.</div>
+<div class="tooltip-box" id="tooltip"></div>
+
+<script>
+const DATA = [
+  {sustrato:'Etanol',tipo:'p',reaccion:'SN2',producto:'Bromoetano',dens_s:0.789,dens_p:1.46},
+  {sustrato:'Etanol',tipo:'p',reaccion:'Oxidación',producto:'Etanal',dens_s:0.789,dens_p:0.78},
+  {sustrato:'Etanol',tipo:'p',reaccion:'Oxidación',producto:'Ácido acético',dens_s:0.789,dens_p:1.044},
+  {sustrato:'Etanol',tipo:'p',reaccion:'Eliminación',producto:'Eteno',dens_s:0.789,dens_p:0.001},
+  {sustrato:'Etanol',tipo:'p',reaccion:'Esterificación',producto:'Acetato de etilo',dens_s:0.789,dens_p:0.902},
+  {sustrato:'1-propanol',tipo:'p',reaccion:'SN2',producto:'1-bromopropano',dens_s:0.8053,dens_p:1.353},
+  {sustrato:'1-propanol',tipo:'p',reaccion:'SN1',producto:'1-cloropropano',dens_s:0.8053,dens_p:0.889},
+  {sustrato:'1-propanol',tipo:'p',reaccion:'Eliminación',producto:'Propeno',dens_s:0.8053,dens_p:0.5},
+  {sustrato:'1-propanol',tipo:'p',reaccion:'Esterificación',producto:'Acetato de propilo',dens_s:0.8053,dens_p:0.836},
+  {sustrato:'Glicol etileno',tipo:'p',reaccion:'SN2',producto:'1,2-dibromoetano',dens_s:1.113,dens_p:2.2},
+  {sustrato:'Glicol etileno',tipo:'p',reaccion:'Eliminación',producto:'Etileno',dens_s:1.113,dens_p:0.001},
+  {sustrato:'Glicol etileno',tipo:'p',reaccion:'Oxidación',producto:'Ácido oxálico',dens_s:1.113,dens_p:1.9},
+  {sustrato:'Glicol etileno',tipo:'p',reaccion:'Esterificación',producto:'Diacetato etilenglicol',dens_s:1.113,dens_p:1.104},
+  {sustrato:'1-pentanol',tipo:'p',reaccion:'Oxidación',producto:'Pentanal',dens_s:0.8146,dens_p:0.81},
+  {sustrato:'1-pentanol',tipo:'p',reaccion:'Aminación',producto:'1-pentilpiperidina',dens_s:0.8146,dens_p:0.8419},
+  {sustrato:'Alc. bencilico',tipo:'p',reaccion:'Oxidación',producto:'Benzaldehído',dens_s:1.0419,dens_p:1.04},
+  {sustrato:'Alc. bencilico',tipo:'p',reaccion:'Sustitución',producto:'Metanosulfonato bencilo',dens_s:1.0419,dens_p:1.258},
+  {sustrato:'Alc. bencilico',tipo:'p',reaccion:'Eterificación',producto:'Bencil metil éter',dens_s:1.0419,dens_p:0.957},
+  {sustrato:'(R)-1-feniletanol',tipo:'s',reaccion:'SN1',producto:'1-bromo-1-feniletano',dens_s:1.014,dens_p:1.356},
+  {sustrato:'(R)-1-feniletanol',tipo:'s',reaccion:'Oxidación',producto:'Acetofenona',dens_s:1.014,dens_p:1.033},
+  {sustrato:'(R)-1-feniletanol',tipo:'s',reaccion:'Eliminación',producto:'Estireno',dens_s:1.014,dens_p:0.906},
+  {sustrato:'(R)-1-feniletanol',tipo:'s',reaccion:'Esterificación',producto:'Acetato 1-feniletilo',dens_s:1.014,dens_p:1.026},
+  {sustrato:'(R)-1-feniletanol',tipo:'s',reaccion:'SN2',producto:'(S)-1-bromo-1-feniletano',dens_s:1.014,dens_p:1.356},
+  {sustrato:'Mentol',tipo:'s',reaccion:'Sustitución',producto:'Bromuro de mentilo',dens_s:0.89,dens_p:1.7},
+  {sustrato:'Mentol',tipo:'s',reaccion:'Oxidación',producto:'Mentona',dens_s:0.89,dens_p:0.905},
+  {sustrato:'Mentol',tipo:'s',reaccion:'Esterificación',producto:'Acetato de mentilo',dens_s:0.89,dens_p:0.927},
+  {sustrato:'tert-Butanol',tipo:'t',reaccion:'SN1',producto:'tert-butil bromuro',dens_s:0.8,dens_p:1.212},
+  {sustrato:'tert-Butanol',tipo:'t',reaccion:'SN1',producto:'tert-butil cloruro',dens_s:0.8,dens_p:0.818},
+  {sustrato:'tert-Butanol',tipo:'t',reaccion:'Esterificación',producto:'Acetato tert-butilo',dens_s:0.8,dens_p:0.859},
+  {sustrato:'2-metil-2-butanol',tipo:'t',reaccion:'Eliminación',producto:'2-metil-2-buteno',dens_s:0.81,dens_p:0.66},
+  {sustrato:'2-metil-2-butanol',tipo:'t',reaccion:'Sustitución',producto:'2-bromo-2-metilbutano',dens_s:0.81,dens_p:1.2},
+  {sustrato:'2-metil-2-butanol',tipo:'t',reaccion:'Oxidación',producto:'Ác. acético + acetona',dens_s:0.81,dens_p:1.8345},
+  {sustrato:'2-metil-2-butanol',tipo:'t',reaccion:'Esterificación',producto:'Acetato 2-metil-2-butilo',dens_s:0.81,dens_p:0.872},
+  {sustrato:'Catecol',tipo:'e',reaccion:'Oxidación',producto:'o-benzoquinona',dens_s:1.344,dens_p:1.256},
+  {sustrato:'Catecol',tipo:'e',reaccion:'Esterificación',producto:'Diacetato de catecol',dens_s:1.344,dens_p:1.179},
+  {sustrato:'Catecol',tipo:'e',reaccion:'SN2',producto:'1,2-Dibromobenceno',dens_s:1.344,dens_p:1.956},
+];
+
+const TIPO_COLORS = {p:'#378ADD',s:'#639922',t:'#BA7517',e:'#D4537E'};
+const TIPO_NAMES  = {p:'Primario',s:'Secundario',t:'Terciario',e:'Especial'};
+const REAC_COLORS = {'SN1':'#D85A30','SN2':'#1F4E79','Oxidación':'#BA7517','Eliminación':'#AA44CC','Esterificación':'#1D9E75','Sustitución':'#D4537E','Eterificación':'#534AB7','Aminación':'#888780'};
+
+let selTipos = new Set(['p','s','t','e']);
+let selReacs = new Set([...new Set(DATA.map(d=>d.reaccion))]);
+const canvas = document.getElementById('dumbbellCanvas');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+let hitAreas = [];
+
+function buildTipoFiltros(){
+  const c=document.getElementById('tipoFiltros'); c.innerHTML='';
+  [['all','Todos','on-all'],['p','Primario','on-p'],['s','Secundario','on-s'],['t','Terciario','on-t'],['e','Especial','on-e']].forEach(([key,label,cls])=>{
+    const btn=document.createElement('span');
+    const isOn=key==='all'?selTipos.size===4:selTipos.has(key);
+    btn.className='filter-btn '+(isOn?cls:'');
+    btn.textContent=label;
+    btn.onclick=()=>{
+      if(key==='all') selTipos=new Set(['p','s','t','e']);
+      else { if(selTipos.has(key)) selTipos.delete(key); else selTipos.add(key); }
+      buildTipoFiltros(); render();
+    };
+    c.appendChild(btn);
+  });
+}
+
+function buildReacFiltros(){
+  const c=document.getElementById('reacFiltros'); c.innerHTML='';
+  const reacs=[...new Set(DATA.map(d=>d.reaccion))];
+  const allBtn=document.createElement('span');
+  allBtn.className='reac-btn'+(selReacs.size===reacs.length?' active':'');
+  allBtn.textContent='Todas';
+  allBtn.style.background=selReacs.size===reacs.length?'#1F4E79':'#fff';
+  allBtn.style.color=selReacs.size===reacs.length?'#fff':'#666';
+  allBtn.style.borderColor=selReacs.size===reacs.length?'#1F4E79':'#ddd';
+  allBtn.onclick=()=>{ selReacs=new Set(reacs); buildReacFiltros(); render(); };
+  c.appendChild(allBtn);
+  reacs.forEach(r=>{
+    const btn=document.createElement('span');
+    const on=selReacs.has(r);
+    btn.className='reac-btn'+(on?' active':'');
+    btn.textContent=r;
+    btn.style.background=on?(REAC_COLORS[r]||'#1F4E79'):'#fff';
+    btn.style.color=on?'#fff':'#666';
+    btn.style.borderColor=on?(REAC_COLORS[r]||'#1F4E79'):'#ddd';
+    btn.onclick=()=>{ if(selReacs.has(r)) selReacs.delete(r); else selReacs.add(r); buildReacFiltros(); render(); };
+    c.appendChild(btn);
+  });
+}
+
+function getFiltered(){
+  return DATA.filter(d=>selTipos.has(d.tipo)&&selReacs.has(d.reaccion)&&d.dens_s!=null&&d.dens_p!=null);
+}
+
+function render(){
+  const filtered = getFiltered();
+  const ROW_H = 36;
+  const PAD_LEFT = 200;
+  const PAD_RIGHT = 80;
+  const PAD_TOP = 40;
+  const PAD_BOT = 30;
+  const W = 900;
+  const H = PAD_TOP + filtered.length * ROW_H + PAD_BOT;
+
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.width = '100%';
+  canvas.style.height = 'auto';
+
+  ctx.clearRect(0, 0, W, H);
+  hitAreas = [];
+
+  if (!filtered.length) {
+    ctx.fillStyle = '#ccc'; ctx.font = '14px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('Sin datos para este filtro', W/2, H/2);
+    return;
+  }
+
+  const allDens = filtered.flatMap(d=>[d.dens_s, d.dens_p]);
+  const minD = Math.min(...allDens) - 0.1;
+  const maxD = Math.max(...allDens) + 0.1;
+  const chartW = W - PAD_LEFT - PAD_RIGHT;
+
+  function toX(v){ return PAD_LEFT + (v - minD)/(maxD - minD)*chartW; }
+
+  // Grid lines
+  for(let i=0; i<=5; i++){
+    const v = minD + i*(maxD-minD)/5;
+    const x = toX(v);
+    ctx.beginPath(); ctx.strokeStyle='rgba(0,0,0,0.06)'; ctx.lineWidth=1;
+    ctx.moveTo(x, PAD_TOP-10); ctx.lineTo(x, H-PAD_BOT+10); ctx.stroke();
+    ctx.fillStyle='#aaa'; ctx.font='10px Arial'; ctx.textAlign='center';
+    ctx.fillText(v.toFixed(2), x, PAD_TOP-14);
+  }
+
+  // X axis label
+  ctx.fillStyle='#888'; ctx.font='11px Arial'; ctx.textAlign='center';
+  ctx.fillText('Densidad (g/cm³)', PAD_LEFT + chartW/2, H - 8);
+
+  // Rows
+  filtered.forEach((d, i) => {
+    const y = PAD_TOP + i*ROW_H + ROW_H/2;
+    const xs = toX(d.dens_s);
+    const xp = toX(d.dens_p);
+    const delta = d.dens_p - d.dens_s;
+    const lineColor = delta > 0 ? '#1D9E75' : '#D85A30';
+    const tipoColor = TIPO_COLORS[d.tipo];
+
+    // Zebra
+    if(i%2===0){
+      ctx.fillStyle='rgba(0,0,0,0.02)';
+      ctx.fillRect(0, y-ROW_H/2, W, ROW_H);
+    }
+
+    // Row label
+    ctx.fillStyle='#333'; ctx.font='11px Arial'; ctx.textAlign='right';
+    ctx.fillText(d.producto, PAD_LEFT-10, y+4);
+
+    // Sustrato label tiny
+    ctx.fillStyle=tipoColor; ctx.font='9px Arial'; ctx.textAlign='right';
+    ctx.fillText('← '+d.sustrato, PAD_LEFT-10, y+14);
+
+    // Connector line
+    ctx.beginPath();
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2.5;
+    ctx.moveTo(xs, y); ctx.lineTo(xp, y); ctx.stroke();
+
+    // Delta label on line
+    const midX = (xs+xp)/2;
+    ctx.fillStyle = lineColor;
+    ctx.font = 'bold 10px Arial'; ctx.textAlign='center';
+    const dStr = (delta>0?'+':'')+delta.toFixed(3);
+    ctx.fillText(dStr, midX, y-6);
+
+    // Sustrato circle
+    ctx.beginPath();
+    ctx.arc(xs, y, 7, 0, Math.PI*2);
+    ctx.fillStyle = tipoColor;
+    ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+
+    // Producto square
+    const sq = 7;
+    ctx.beginPath();
+    ctx.roundRect(xp-sq, y-sq, sq*2, sq*2, 3);
+    ctx.fillStyle = lineColor;
+    ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+
+    hitAreas.push({
+      xs, xp, y, r:10,
+      sustrato:d.sustrato, producto:d.producto,
+      tipo:TIPO_NAMES[d.tipo], reaccion:d.reaccion,
+      dens_s:d.dens_s, dens_p:d.dens_p,
+      delta:delta.toFixed(3), lineColor, tipoColor
+    });
+  });
+
+  updateInsight(filtered);
+}
+
+function updateInsight(filtered){
+  if(!filtered.length){ document.getElementById('insightBox').innerHTML='Sin datos.'; return; }
+  const maxUp   = filtered.reduce((a,b)=>(b.dens_p-b.dens_s)>(a.dens_p-a.dens_s)?b:a);
+  const maxDown = filtered.reduce((a,b)=>(b.dens_p-b.dens_s)<(a.dens_p-a.dens_s)?b:a);
+  document.getElementById('insightBox').innerHTML =
+    `<b style="color:#1D9E75">Mayor subida:</b> ${maxUp.sustrato} → ${maxUp.producto} (<b>${maxUp.reaccion}</b>): +${(maxUp.dens_p-maxUp.dens_s).toFixed(3)} g/cm³ &nbsp;|&nbsp;
+     <b style="color:#D85A30">Mayor bajada:</b> ${maxDown.sustrato} → ${maxDown.producto} (<b>${maxDown.reaccion}</b>): ${(maxDown.dens_p-maxDown.dens_s).toFixed(3)} g/cm³`;
+}
+
+canvas.addEventListener('mousemove', e=>{
+  const rect=canvas.getBoundingClientRect();
+  const scaleX=canvas.width/rect.width;
+  const scaleY=canvas.height/rect.height;
+  const mx=(e.clientX-rect.left)*scaleX;
+  const my=(e.clientY-rect.top)*scaleY;
+
+  let found=null;
+  for(const p of hitAreas){
+    if(Math.hypot(mx-p.xs,my-p.y)<12){ found={...p,isProduct:false}; break; }
+    if(Math.hypot(mx-p.xp,my-p.y)<12){ found={...p,isProduct:true};  break; }
+  }
+
+  if(found){
+    const name=found.isProduct?found.producto:found.sustrato;
+    const dens=found.isProduct?found.dens_p:found.dens_s;
+    const tag=found.isProduct?'■ Producto':'● Sustrato';
+    const dColor=parseFloat(found.delta)>0?'#1D9E75':'#D85A30';
+    tooltip.style.display='block';
+    tooltip.style.left=(e.clientX+16)+'px';
+    tooltip.style.top=(e.clientY-10)+'px';
+    tooltip.innerHTML=`
+      <div style="font-weight:700;margin-bottom:4px;color:${found.isProduct?found.lineColor:found.tipoColor}">${tag}: ${name}</div>
+      <div>Tipo: <b>${found.tipo}</b></div>
+      <div>Reacción: <b>${found.reaccion}</b></div>
+      <div>Densidad: <b>${dens} g/cm³</b></div>
+      <div style="margin-top:6px;padding-top:6px;border-top:1px solid #444">
+        Δ Densidad: <b style="color:${dColor}">${parseFloat(found.delta)>0?'+':''}${found.delta} g/cm³</b>
+      </div>`;
+    canvas.style.cursor='pointer';
+  } else {
+    tooltip.style.display='none';
+    canvas.style.cursor='default';
+  }
+});
+
+canvas.addEventListener('mouseleave',()=>{ tooltip.style.display='none'; });
+
+buildTipoFiltros();
+buildReacFiltros();
+render();
+</script>
+</body>
+</html>
